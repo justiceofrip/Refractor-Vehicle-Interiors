@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+stock/
+build/
+textures/
+renders/
+fleet/art/
+fleet/dist/
+fleet/tex/
+fleet/veh/
+*.dds
+*.zip
+*.bundledmesh
+*.con
+*.tweak
+*.blend
+*.npz
