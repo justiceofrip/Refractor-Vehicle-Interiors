@@ -1,36 +1,50 @@
-# Refractor vehicle interiors
+# Tank Interiors for BF2 VR
 
-Modelled crew interiors for Battlefield 2 VR, and a sealed walker cockpit with live camera screens for Battlefield 2142 VR.
-
-**Source only. No game files are included.** The scripts read the vehicles from your own installed game and build the mod from them.
-
-**Status: not yet run in the game or a headset.** Everything below was checked outside the game.
+Modelled crew interiors for the tanks, APCs and anti-air vehicles in [BF2-VR](https://github.com/Gawkyorange5/BF2-VR). Sit back from the sight and you are inside the vehicle. Lean in and you are on the periscope.
 
 ![BF2 interiors](pictures/fleet_overview.jpg)
 
+## Install
+
+1. Download **[BF2TankInteriorsSetup.exe](https://github.com/justiceofrip/Refractor-Vehicle-Interiors/releases/latest/download/BF2TankInteriorsSetup.exe)**. If Windows warns about it, choose More info, then Run anyway.
+2. Run it, check it found your Battlefield 2 folder, and click **Install**.
+
+Then start BF2-VR the way you always do and get in a tank. You need Battlefield 2 1.5 with BF2-VR already working.
+
+- **Battlefield 2:** M1A2, T-90, Type 98, LAV-25, BTR-90, WZ551, Tunguska, Type 95, M6 Linebacker
+- **Special Forces**, if you have it: all of those, plus the BMP-3 and its own M1A2
+
+**Status:** first release. Three maps covering every vehicle load and run with it in the normal desktop game. It has not been played in a headset yet, so please [report anything odd](https://github.com/justiceofrip/Refractor-Vehicle-Interiors/issues).
+
+### Good to know
+
+- The installer turns off "Lock position in gunner seat" in the VR settings, because that setting stops you leaning. Untick the box if you want to keep it.
+- In BF2-VR 1.3, don't use **This Vehicle's Camera** in a tank gunner seat. An edited view shows the outside of the hull instead of the interior. **Reset Camera** brings the interior back.
+- Some online servers check for changed files. If one turns you away, run the installer again and click **Uninstall**.
+- Uninstall puts everything back. The installer adds its own archives and one or two lines to `ClientArchives.con` and `ServerArchives.con`. It does not change the game's own archives.
+- A few small slivers of outer hull may show inside the WZ551, T-90 and M6.
+
+---
+
+# Source
+
+The rest of this page is for people who want to build or change things.
+
 ## Battlefield 2: `bf2-tank-interiors`
-
-- Battlefield 2: M1A2, T-90, Type 98, LAV-25, BTR-90, WZ551, Tunguska, Type 95, M6 Linebacker
-- Special Forces: BMP-3 and its M1A2
-
-The gunner's eye rests back from the sight, so you can lean in to the periscope and back out to see the inside. The third-person and wreck models are unchanged.
 
 | Path | What it is |
 | --- | --- |
 | `tools/` | The Abrams, the mesh reader/writer and the shared build steps |
 | `fleet/tools/kit.py` | Parts shared by every vehicle: shell, sight, seats, basket |
 | `fleet/vehicles/` | One file per vehicle |
+| `installer/` | The installer and its build script |
 | `fleet/tools/leak.py`, `intrude.py`, `clip.py`, `edges.py` | Checks for gaps, outer hull showing inside, parts running through each other, and dark outlines |
-
-Known flaw: a few small slivers of outer hull may show inside the WZ551, T-90 and M6.
-
-In BF2 VR, "Lock position in gunner seat" is likely to stop you leaning back from the sight.
 
 ## Battlefield 2142: `bf2142-walker-cockpit`
 
 ![Walker cockpit, preview render](pictures/walker_cockpit.jpg)
 
-A sealed capsule for the EU walker. The pilot sees out through three camera screens.
+Source only for now, and not yet run in the game. A sealed capsule for the EU walker. The pilot sees out through three camera screens.
 
 `vr-client/` holds the changes to [BF2142VR](https://github.com/justiceofrip/BF2142VR), made against commit `7fbc90d`. It draws one extra world view per frame, the same way that mod draws a rifle scope, and shows it on the screen meshes while the game draws them. Copy `src/` over the BF2142VR source, then apply `walker-screens.patch`.
 
