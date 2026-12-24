@@ -1,11 +1,11 @@
 """Pack the finished vehicles and compile BF2TankInteriorsSetup.exe. usage: python build.py (after every vehicle is built; needs only Windows' own C# compiler)"""
 import os, glob, subprocess, zipfile
 R = 'G:/BF2AbramsInterior/'; OUT = R + 'build/setup/'; HERE = os.path.dirname(os.path.abspath(__file__)); os.makedirs(OUT, exist_ok=True)
-BASE = [R + 'build/mod'] + [R + 'fleet/veh/%s/mod' % v for v in 'rutnk_t90 tnk_type98 usapc_lav25 apc_btr90 apc_wz551 aav_tunguska aav_type95 usaav_m6'.split()]; SF = [R + 'fleet/veh/%s/mod' % v for v in ('xpak_bmp3', 'xpak_m1a2')]
+BASE = [R + 'build/mod'] + [R + 'fleet/veh/%s/mod' % v for v in 'rutnk_t90 tnk_type98 usapc_lav25 apc_btr90 apc_wz551 aav_tunguska aav_type95 usaav_m6'.split()]; SF = [R + 'fleet/veh/%s/mod' % v for v in ('xpak_bmp3', 'xpak_m1a2')]; DZ = [R + 'dzb2/dist']
 args = []
-for name, roots in (('TankInteriors', BASE), ('TankInteriorsSF', SF)):
+for name, roots in (('TankInteriors', BASE), ('TankInteriorsSF', SF), ('TankInteriorsDZB2', DZ)):
     F = {os.path.relpath(p, r).replace('\\', '/').lower(): p for r in roots for p in glob.glob(r + '/**/*', recursive=True) if os.path.isfile(p)}
-    assert len(F) == 4 * len(roots), (name, len(F))
+    assert len(F) == (4 * len(roots) if name != 'TankInteriorsDZB2' else 4 * 5 + 1), (name, len(F))          # DZB2: mesh, two textures, .con and .tweak each, and the Abrams' hatch piece
     for side in ('client', 'server'):
         z = '%s_%s.zip' % (name, side)
         with zipfile.ZipFile(OUT + z, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as o:

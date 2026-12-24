@@ -28,6 +28,9 @@ def tex(p):
                 if f not in Z: z=zipfile.ZipFile(f);Z[f]=(z,{n.lower():n for n in z.namelist()})
                 z,n=Z[f];k=q[len(pre):] if q.startswith(pre) else q
                 if k in n: open(d,'wb').write(z.read(n[k]));return d
+        import glob
+        h=glob.glob(R+'/fleet/tex/*__'+q.split('/')[-1])
+        if h: return h[0]
         print('NO TEXTURE',p);return None
     return d
 for ti,t in enumerate(m.geoms[0][0].mats):

@@ -13,6 +13,7 @@ Then start BF2-VR the way you always do and get in a tank. You need Battlefield 
 
 - **Battlefield 2:** M1A2, T-90, Type 98, LAV-25, BTR-90, WZ551, Tunguska, Type 95, M6 Linebacker
 - **Special Forces**, if you have it: all of those, plus the BMP-3 and its own M1A2
+- **DZB2**, if you have it: `bf3_abrams`, `bf3_t90`, `bf4_ztz99` and `ff_l2a6m` (Leopard 2A6M). Made for version 20260211. If you add or update DZB2 later, run the installer again.
 
 **Status:** first release. Three maps covering every vehicle load and run with it in the normal desktop game. It has not been played in a headset yet, so please [report anything odd](https://github.com/justiceofrip/Refractor-Vehicle-Interiors/issues).
 
@@ -37,6 +38,7 @@ The rest of this page is for people who want to build or change things.
 | `tools/` | The Abrams, the mesh reader/writer and the shared build steps |
 | `fleet/tools/kit.py` | Parts shared by every vehicle: shell, sight, seats, basket |
 | `fleet/vehicles/` | One file per vehicle |
+| `dzb2/` | Fits the interiors into DZB2's own tanks, with its checks |
 | `installer/` | The installer and its build script |
 | `fleet/tools/leak.py`, `intrude.py`, `clip.py`, `edges.py` | Checks for gaps, outer hull showing inside, parts running through each other, and dark outlines |
 

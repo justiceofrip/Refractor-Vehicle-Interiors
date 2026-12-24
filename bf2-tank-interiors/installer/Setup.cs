@@ -1,5 +1,5 @@
 // Tank Interiors for BF2 VR: a one-file installer. Puts the interiors into the game itself, so the normal BF2 VR shortcut has them.
-// Adds its own archives to mods\bf2 (and mods\xpack) plus one line in each archive list. No stock archive is changed.
+// Adds its own archives to mods\bf2 (and mods\xpack, mods\DZB2) plus one line in each archive list. No stock archive is changed.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -13,7 +13,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 [assembly: AssemblyTitle("Tank Interiors for BF2 VR")]
 [assembly: AssemblyProduct("Tank Interiors for BF2 VR")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.2.0.0")]
 
 class Stop : Exception { public Stop(string m) : base(m) { } }
 
@@ -39,6 +39,7 @@ static class Mod {
     }
     public static bool HasVr(string g) { return File.Exists(Path.Combine(g, "BF2-VR.exe")); }
     public static bool HasSf(string g) { return File.Exists(In(g, "xpack", "ClientArchives.con")) && File.Exists(In(g, "xpack", "ServerArchives.con")); }
+    public static bool HasDzb2(string g) { return File.Exists(In(g, "DZB2", "ClientArchives.con")) && File.Exists(In(g, "DZB2", "ServerArchives.con")); }
     public static bool Installed(string g) { return File.Exists(In(g, "bf2", Marker)); }
     public static bool CanWrite(string g) {
         try { var t = In(g, "bf2", "ti_" + Guid.NewGuid().ToString("N") + ".tmp"); File.WriteAllText(t, ""); File.Delete(t); return true; } catch (UnauthorizedAccessException) { return false; }
@@ -52,7 +53,7 @@ static class Mod {
         g = Clean(g); Check(g); say("Installing...");
         var marker = In(g, "bf2", Marker); bool changed = File.Exists(marker) && File.ReadAllText(marker).Contains("lock=changed"); changed |= lean && SetLock(g, "1", "0");
         // The marker goes in first, so a half-finished install can always be repaired or removed.
-        File.WriteAllText(marker, "Tank Interiors for BF2 VR 0.1.0. Use its installer to remove it.\r\n" + (changed ? "lock=changed\r\n" : ""));
+        File.WriteAllText(marker, "Tank Interiors for BF2 VR 0.2.0. Use its installer to remove it.\r\n" + (changed ? "lock=changed\r\n" : ""));
         // Files before the lines that load them; no stock archive is touched.
         foreach (var k in new[] { "client", "server" }) Unpack("TankInteriors_" + k + ".zip", In(g, "bf2", "TankInteriors_" + k + ".zip"));
         Lines(In(g, "bf2", "ClientArchives.con"), "TankInteriors_client.zip"); Lines(In(g, "bf2", "ServerArchives.con"), "TankInteriors_server.zip");
@@ -60,20 +61,25 @@ static class Mod {
             foreach (var k in new[] { "client", "server" }) Unpack("TankInteriorsSF_" + k + ".zip", In(g, "xpack", "TankInteriorsSF_" + k + ".zip"));
             Lines(In(g, "xpack", "ClientArchives.con"), "TankInteriorsSF_client.zip", "mods/bf2/TankInteriors_client.zip"); Lines(In(g, "xpack", "ServerArchives.con"), "TankInteriorsSF_server.zip", "mods/bf2/TankInteriors_server.zip");
         }
+        // DZB2 has its own tanks, so it gets its own archives; its files stay as they are.
+        if (HasDzb2(g)) {
+            foreach (var k in new[] { "client", "server" }) Unpack("TankInteriorsDZB2_" + k + ".zip", In(g, "DZB2", "TankInteriorsDZB2_" + k + ".zip"));
+            Lines(In(g, "DZB2", "ClientArchives.con"), "TankInteriorsDZB2_client.zip"); Lines(In(g, "DZB2", "ServerArchives.con"), "TankInteriorsDZB2_server.zip");
+        }
         say("Installed.");
     }
 
     public static void Uninstall(string g, Action<string> say) {
         g = Clean(g); Check(g); var marker = In(g, "bf2", Marker); if (!File.Exists(marker)) { say("Tank Interiors is not installed there."); return; }
         say("Removing..."); if (File.ReadAllText(marker).Contains("lock=changed")) SetLock(g, "0", "1");
-        foreach (var m in new[] { "bf2", "xpack" }) foreach (var k in new[] { "Client", "Server" }) { var c = In(g, m, k + "Archives.con"); if (File.Exists(c)) Lines(c); }
-        foreach (var k in new[] { "client", "server" }) { File.Delete(In(g, "bf2", "TankInteriors_" + k + ".zip")); if (Directory.Exists(Path.Combine(g, @"mods\xpack"))) File.Delete(In(g, "xpack", "TankInteriorsSF_" + k + ".zip")); }
+        foreach (var m in new[] { "bf2", "xpack", "DZB2" }) foreach (var k in new[] { "Client", "Server" }) { var c = In(g, m, k + "Archives.con"); if (File.Exists(c)) Lines(c); }
+        foreach (var k in new[] { "client", "server" }) { File.Delete(In(g, "bf2", "TankInteriors_" + k + ".zip")); if (Directory.Exists(Path.Combine(g, @"mods\xpack"))) File.Delete(In(g, "xpack", "TankInteriorsSF_" + k + ".zip")); if (Directory.Exists(Path.Combine(g, @"mods\DZB2"))) File.Delete(In(g, "DZB2", "TankInteriorsDZB2_" + k + ".zip")); }
         File.Delete(marker); say("Removed. The game's own files are as they were.");
     }
 
     // Our archives load first, so their vehicles win. Taking the lines out again gives back the file exactly as it was.
     static void Lines(string con, params string[] archives) {
-        var old = File.ReadAllText(con, Latin); var t = Regex.Replace(old, @"(?im)^fileManager\.mountArchive (?:mods/bf2/)?TankInteriors(?:SF)?_(?:client|server)\.zip Objects\r?\n", "");
+        var old = File.ReadAllText(con, Latin); var t = Regex.Replace(old, @"(?im)^fileManager\.mountArchive (?:mods/bf2/)?TankInteriors(?:SF|DZB2)?_(?:client|server)\.zip Objects\r?\n", "");
         var nl = t.Contains("\r\n") || !t.Contains("\n") ? "\r\n" : "\n"; var add = new StringBuilder(); foreach (var a in archives) add.Append("fileManager.mountArchive " + a + " Objects" + nl);
         t = add + t; if (t == old) return;
         if ((File.GetAttributes(con) & FileAttributes.ReadOnly) != 0) File.SetAttributes(con, FileAttributes.Normal);
@@ -108,7 +114,7 @@ class Window : Form {
     void Put(Control c, int x, int y, int w, int h) { c.SetBounds(x, y, w, h); Controls.Add(c); }
     void Look() {
         var g = path.Text.Trim(); var ok = g.Length > 0 && Mod.IsGame(g); install.Enabled = ok; remove.Enabled = ok && Mod.Installed(g); install.Text = remove.Enabled ? "Update / Repair" : "Install";
-        status.Text = !ok ? "Choose the folder that has BF2.exe in it." : !Mod.HasVr(g) ? "BF2-VR is not in this folder. The interiors still install, for normal desktop play." : Mod.HasSf(g) ? "BF2-VR and Special Forces found." : "BF2-VR found.";
+        status.Text = !ok ? "Choose the folder that has BF2.exe in it." : !Mod.HasVr(g) ? "BF2-VR is not in this folder. The interiors still install, for normal desktop play." : "Found: BF2-VR" + (Mod.HasSf(g) ? ", Special Forces" : "") + (Mod.HasDzb2(g) ? ", DZB2" : "") + ".";
     }
     void Run(bool off) {
         var g = path.Text; bool l = lean.Checked;
