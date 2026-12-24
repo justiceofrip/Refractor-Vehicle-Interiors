@@ -15,7 +15,7 @@ Then start BF2-VR the way you always do and get in a tank. You need Battlefield 
 - **Special Forces**, if you have it: all of those, plus the BMP-3 and its own M1A2
 - **DZB2**, if you have it: `bf3_abrams`, `bf3_t90`, `bf4_ztz99` and `ff_l2a6m` (Leopard 2A6M). Made for version 20260211. If you add or update DZB2 later, run the installer again.
 
-**Status:** first release. Three maps covering every vehicle load and run with it in the normal desktop game. It has not been played in a headset yet, so please [report anything odd](https://github.com/justiceofrip/Refractor-Vehicle-Interiors/issues).
+**Status:** a player reports the normal BF2 vehicles work in BF2-VR. The DZB2 tanks load and run in the normal desktop game, but have not been run in the full DZB2 mod or in a headset yet, so please [report anything odd](https://github.com/justiceofrip/Refractor-Vehicle-Interiors/issues).
 
 ### Good to know
 
