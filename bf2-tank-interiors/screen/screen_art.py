@@ -65,6 +65,11 @@ def patch(x, y, w, h, base, lit=0):
     if lit: q[int(h * .22):int(h * .34), int(w * .28):int(w * .72)] = np.array((120, 214, 130)) / 255
     full[y:y + h, x:x + w, :3] = q
 patch(200, 640, 80, 80, (84, 87, 86)); patch(320, 640, 80, 80, (84, 87, 86), 1); patch(440, 640, 80, 80, (40, 42, 43))
+# the picture has no blended glass any more (it dropped out in game): solid colours and label plates for the lines and marks of screen_mesh.py
+full[:512, :, :3] = np.array((18, 27, 24)) / 255; full[:512, :, 3] = 1
+full[0:100, 120:220, :3] = np.array((100, 226, 130)) / 255; full[0:100, 240:340, :3] = np.array((6, 9, 8)) / 255
+for i, k in enumerate((T[0], T[1], T[2])):
+    pl = Image.new('RGB', (320, 64), (10, 17, 13)); ImageDraw.Draw(pl).text((160, 32), k, font=ImageFont.truetype('C:/Windows/Fonts/' + T[6], 58 if len(k) < 7 else 52), fill=(100, 226, 130), anchor='mm'); full[200 + 80 * i:264 + 80 * i, 0:320, :3] = np.asarray(pl, 'f4') / 255
 full = full.clip(0, 1); im = Image.fromarray((full * 255 + .5).astype('u1'), 'RGBA'); im.save(R + 'screen/out/screen_%s.png' % LANG)
 def level(i):
     b = io.BytesIO(); i.save(b, 'DDS', pixel_format='DXT5'); return b.getvalue()

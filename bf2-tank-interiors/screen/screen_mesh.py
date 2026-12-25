@@ -11,7 +11,7 @@ def folder(v):
 def meshfile(v): return [p.replace('\\', '/') for p in glob.glob(folder(v) + '/meshes/*.bundledmesh') if 'dingbu' not in p.lower()][0]
 # ---- shape, in the sight part's own axes (x right, y up, z forward); the eye sits at 0, .015, -.125
 X, Y, IX, IY = .268, .138, .2235, .107; Z, ZG, ZB = .3495, .3535, .3610; KY, KZ = -.186, .331
-Q = []                                                     # (4 corners seen from the eye: lower left, lower right, upper right, upper left; 4 uv), glass last
+Q = []                                                     # (4 corners seen from the eye: lower left, lower right, upper right, upper left; 4 uv)
 px = lambda x, y: (x / 1024, (y + 512) / 1024)
 def face(c, uv): Q.append((np.array(c, float), uv))
 ux = lambda x: (x + X) / (2 * X) * 1024; uy = lambda y: (Y - y) / (2 * Y) * 400
@@ -35,8 +35,25 @@ for s in (-1, 1):                                          # knobs on the side r
         for j in range(8):
             p, q = A[j], A[(j + 1) % 8]; P = lambda t, rr, h: c + [t[0] * rr, t[1] * rr, -h]; face([P(p, r, 0), P(q, r, 0), P(q, r * .86, .012), P(p, r * .86, .012)], dark)
         for j in (0, 2, 4): P = lambda t: (c + [A[t % 8][0] * r * .86, A[t % 8][1] * r * .86, -.012]); face([P(0), P(j + 1), P(j + 2), P(j + 3 if j < 4 else 0)] if j else [P(0), P(1), P(2), P(3)], [px(225, 190), px(255, 190), px(255, 150), px(225, 150)]) if j in (0, 4) else face([P(0), P(3), P(4), P(4)], [px(225, 190), px(255, 190), px(255, 150), px(255, 150)])
-NB = len(Q); face([(-IX - .002, -IY - .002, ZG), (IX + .002, -IY - .002, ZG), (IX + .002, IY + .002, ZG), (-IX - .002, IY + .002, ZG)], [(0, .5), (1, .5), (1, 0), (0, 0)])
-Q[NB] = (Q[NB][0], [(.001, .4985), (.999, .4985), (.999, .0015), (.001, .0015)])
+# ---- the picture's lines and marks, all solid: a blended pane sat here up to 0.3.2 and dropped out in game
+def bar(x0, x1, y0, y1, uv, z): face([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], [px(uv[0], uv[3] - 512), px(uv[2], uv[3] - 512), px(uv[2], uv[1] - 512), px(uv[0], uv[1] - 512)])
+MARKS = os.environ.get('MARKS')      # scan lines, marks and labels: off, the player asked for a clean view with just the monitor
+LINE, GREEN, BLACK = (20, 20, 80, 80), (140, 20, 200, 80), (260, 20, 320, 80); N = 40
+for i in range(N if MARKS else 0):
+    y = (i + .5) / N * 2 * IY - IY; h = .00030 + .00045 * max(0, (abs(y) / IY - .55) / .45) ** 1.5; bar(-IX, IX, y - h, y + h, LINE, ZG)
+for s in (-1, 1):                                          # the tube's rounded corners and dark rim
+    bar(-IX, IX, *sorted((s * IY, s * (IY - .004))), BLACK, ZG - .0005); bar(*sorted((s * IX, s * (IX - .004))), -IY, IY, BLACK, ZG - .0005)
+    for t in (-1, 1):
+        r = .026; c = np.array([s * (IX - .003 - r), t * (IY - .003 - r)]); A = [c + r * np.array([s * np.cos(a), t * np.sin(a)]) for a in np.linspace(0, np.pi / 2, 7)]; C = np.array([s * IX, t * IY])
+        for p, q in zip(A, A[1:]): o = [(*C, ZG - .0005), (*p, ZG - .0005), (*q, ZG - .0005)]; o = o if s * t < 0 else o[::-1]; m_ = [px(290, 50 - 512), px(300, 50 - 512), px(300, 40 - 512)]; face(o + [o[-1]], m_ + [m_[-1]])
+def mark(x0, x1, y0, y1): bar(x0 - .0006, x1 + .0006, y0 - .0006, y1 + .0006, BLACK, ZG - .0008); bar(x0, x1, y0, y1, GREEN, ZG - .0016)
+if MARKS:
+    MX, MY, w_ = .1908, .0820, .0013
+    for s in (-1, 1):
+        for t in (-1, 1): mark(*sorted((s * MX, s * (MX - .024))), *sorted((t * MY, t * (MY - w_)))); mark(*sorted((s * MX, s * (MX - w_))), *sorted((t * MY, t * (MY - .017))))
+    for i in range(-4, 5): y = i * .0128; mark(MX - (.0127 if i % 4 == 0 else .0065), MX, y - .0006, y + .0006)
+    for i, (x, y) in enumerate(((-.164, .0722), (-.164, -.0722), (.164, -.0722))): bar(x - .022, x + .022, y - .0044, y + .0044, (0, 200 + 80 * i, 320, 264 + 80 * i), ZG - .0012)
+NB = len(Q)
 EYE = np.array([0, .015, -.125])
 def tris(q):
     P = q[0]; return [(0, 1, 2), (0, 2, 3)] if np.linalg.norm(P[2] - P[3]) > 1e-9 else [(0, 1, 2)]
@@ -49,7 +66,7 @@ def build(v):
     # which way round are front faces stored? take it from the frame itself: normals against winding
     F = np.frombuffer(bytes(m.verts), '<f4').reshape(m.vnum, -1); I = np.array(m.indices[t0.istart:t0.istart + t0.inum]).reshape(-1, 3) + t0.vstart; g = np.cross(F[I[:, 1], :3] - F[I[:, 0], :3], F[I[:, 2], :3] - F[I[:, 0], :3]); s = np.sign((g * F[I[:, 0], no // 4:no // 4 + 3]).sum(1)); sgn = 1 if (s > 0).mean() > .5 else -1; agree = max((s > 0).mean(), (s < 0).mean())
     tex = 'objects/vehicles/common/textures/crew_screen_%s_c.dds' % LANG[v]
-    for qs, tech, a in ((Q[:NB], 'CockpitNoHemiLight', 0), (Q[NB:], 'AlphaNoHemiLight', 1)):
+    for qs, tech, a in ((Q, 'CockpitNoHemiLight', 0),):
         V, ix = [], []
         for q in qs:
             P, uv = q; nn = np.cross(P[1] - P[0], P[2] - P[0]); nn /= np.linalg.norm(nn); nn = -nn      # corners run counter-clockwise for the eye, z points away: flip
@@ -63,7 +80,7 @@ def build(v):
     if os.path.exists(tf) and not os.environ.get('NOTRIM'):
         for i in np.load(tf).tolist(): m.indices[i + 1] = m.indices[i + 2] = m.indices[i]
     lod.mats = [t for t in lod.mats if t not in fr]        # DICE's periscope frame goes: its cut-out showed through the glass
-    open(f, 'wb').write(m.dump()); assert b.BundledMesh.load(f).dump() == open(f, 'rb').read(); print('%-12s part %2d  winding %+d (%.0f%%)  %d + %d tris  %s' % (v, k, sgn, agree * 100, lod.mats[-2].inum // 3, lod.mats[-1].inum // 3, LANG[v]))
+    open(f, 'wb').write(m.dump()); assert b.BundledMesh.load(f).dump() == open(f, 'rb').read(); print('%-12s part %2d  winding %+d (%.0f%%)  %d tris  %s' % (v, k, sgn, agree * 100, lod.mats[-1].inum // 3, LANG[v]))
 if __name__ == '__main__':
     P = np.concatenate([q[0] for q in Q]); print('widest turn radius %.4f (drum .400)' % np.hypot(P[:, 1], P[:, 2]).max())
     for v in (sys.argv[1:] or DZ): build(v)      # only DZB2's tanks have the screen; the normal game keeps DICE's viewport
