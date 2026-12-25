@@ -5,7 +5,9 @@ BASE = [R + 'build/mod'] + [R + 'fleet/veh/%s/mod' % v for v in 'rutnk_t90 tnk_t
 args = []
 for name, roots in (('TankInteriors', BASE), ('TankInteriorsSF', SF), ('TankInteriorsDZB2', DZ)):
     F = {os.path.relpath(p, r).replace('\\', '/').lower(): p for r in roots for p in glob.glob(r + '/**/*', recursive=True) if os.path.isfile(p)}
-    assert len(F) == (4 * len(roots) if name != 'TankInteriorsDZB2' else 4 * 5 + 1), (name, len(F))          # DZB2: mesh, two textures, .con and .tweak each, and the Abrams' hatch piece
+    scr = {'TankInteriors': 'us ru cn', 'TankInteriorsSF': 'us ru', 'TankInteriorsDZB2': 'us ru cn'}[name].split(); F.update({'vehicles/common/textures/crew_screen_%s_c.dds' % l: R + 'screen/out/crew_screen_%s_c.dds' % l for l in scr})      # the gun-camera screens
+    used = {w for p in F.values() if p.endswith('.bundledmesh') for w in 'us ru cn'.split() if b'crew_screen_%s_c' % w.encode() in open(p, 'rb').read()}; assert used == set(scr), (name, used)
+    assert len(F) == len(scr) + (4 * len(roots) if name != 'TankInteriorsDZB2' else 4 * 5 + 1), (name, len(F))          # DZB2: mesh, two textures, .con and .tweak each, and the Abrams' hatch piece
     for side in ('client', 'server'):
         z = '%s_%s.zip' % (name, side)
         with zipfile.ZipFile(OUT + z, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as o:
