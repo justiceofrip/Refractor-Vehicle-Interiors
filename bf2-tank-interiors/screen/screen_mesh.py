@@ -66,4 +66,4 @@ def build(v):
     open(f, 'wb').write(m.dump()); assert b.BundledMesh.load(f).dump() == open(f, 'rb').read(); print('%-12s part %2d  winding %+d (%.0f%%)  %d + %d tris  %s' % (v, k, sgn, agree * 100, lod.mats[-2].inum // 3, lod.mats[-1].inum // 3, LANG[v]))
 if __name__ == '__main__':
     P = np.concatenate([q[0] for q in Q]); print('widest turn radius %.4f (drum .400)' % np.hypot(P[:, 1], P[:, 2]).max())
-    for v in (sys.argv[1:] or PART): build(v)
+    for v in (sys.argv[1:] or DZ): build(v)      # only DZB2's tanks have the screen; the normal game keeps DICE's viewport
