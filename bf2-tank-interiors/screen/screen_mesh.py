@@ -57,12 +57,23 @@ NB = len(Q)
 EYE = np.array([0, .015, -.125])
 def tris(q):
     P = q[0]; return [(0, 1, 2), (0, 2, 3)] if np.linalg.norm(P[2] - P[3]) > 1e-9 else [(0, 1, 2)]
-BACK = dict(bf3_abrams=(3, 1.285), bf3_t90=(3, .825))      # gun part, where its end goes. The cockpit gun stopped short of the turret wall, and leaning in VR showed its flat end: run it back until the wall's own edge hides it
-def back(v, m, io):
-    rig.OVERRIDE[v] = folder(v); g, to = BACK[v]; O = rig.parts(v)[g]; assert np.allclose(O[1], np.eye(3), atol=1e-3); n = m.vnum; raw = np.frombuffer(bytes(m.verts), 'u1').reshape(n, -1).copy(); F = raw.view('<f4')
-    use = lambda ms: np.unique(np.concatenate([np.array(m.indices[t.istart:t.istart + t.inum], int) + t.vstart for t in ms])); i = use([t for t in m.geoms[0][0].mats if 'ockpit' not in t.technique]); i = i[raw[i, io] == g]; z = F[i, 2].min(); e = i[F[i, 2] < z + .002]
-    others = use([t for G in m.geoms for l, L in enumerate(G) for t in L.mats if L is not m.geoms[0][0]]); assert not np.isin(e, others).any(), 'the outside model shares these'
-    print('  gun end from z %.3f to %.3f, %d corners' % (z + O[0][2], to, len(e))); F[e, 2] = to - O[0][2]; m.verts[:] = raw.tobytes()
+BACK = dict(bf3_abrams=(3, 1.285), bf3_t90=(3, .825))      # gun part, where the add-on ends. The cockpit gun stops short of the turret wall, and leaning in VR showed its flat end: a separate piece carries it back to the wall's own edge.
+# The gun itself must stay byte for byte: 0.3.5 stretched its end back instead, and the game then drew none of the stretched triangles (open tube from the seat). The add-on has the cabin's material type, which the game draws this close.
+def back(v, m, io, no, t0):
+    rig.OVERRIDE[v] = folder(v); g, to = BACK[v]; O = rig.parts(v)[g]; assert np.allclose(O[1], np.eye(3), atol=1e-3); raw = np.frombuffer(bytes(m.verts), 'u1').reshape(m.vnum, -1).copy(); F = raw.view('<f4'); n_ = no // 4; V, ix, src = [], [], None; to -= O[0][2]
+    lod = m.geoms[0][0]; z = min(F[i, 2].min() for t in lod.mats if 'ockpit' not in t.technique for i in [np.unique(np.array(m.indices[t.istart:t.istart + t.inum], int) + t.vstart)] for i in [i[raw[i, io] == g]] if len(i))
+    def add(r, x, n): r = r.copy(); f = r.view('<f4'); f[:3] = x; f[n_:n_ + 3] = n; V.append(r); return len(V) - 1
+    def face(a, b_, c, n): X = [V[k].view('<f4')[:3] for k in (a, b_, c)]; ix.extend((a, b_, c) if np.cross(X[1] - X[0], X[2] - X[0]) @ n > 0 else (a, c, b_))
+    for t in list(lod.mats):
+        if 'ockpit' in t.technique or t.alphamode == 1: continue
+        for tri in np.array(m.indices[t.istart:t.istart + t.inum], int).reshape(-1, 3) + t.vstart:
+            if raw[tri[0], io] != g or (F[tri, 2] > z + .002).any(): continue
+            rim = [i for i in tri if np.hypot(*F[i, :2]) > .02]; mid = [i for i in tri if i not in rim]; assert len(rim) == 2 and len(mid) == 1, 'not the end cap'; src = t; q = []
+            for i in rim:
+                e = np.array([F[i, 0], F[i, 1], 0]) / np.hypot(*F[i, :2]); x = F[i, :3] + e * .001; q += [add(raw[i], (x[0], x[1], z + .02), e), add(raw[i], (x[0], x[1], to), e)]
+            e = V[q[0]].view('<f4')[n_:n_ + 3].copy(); face(q[0], q[1], q[2], e); face(q[2], q[1], q[3], e); d = np.array((0, 0, -1.)); c = [add(V[k], V[k].view('<f4')[:3].copy(), d) for k in (q[1], q[3])] + [add(raw[mid[0]], (F[mid[0], 0], F[mid[0], 1], to), d)]; face(*c, d)
+    x = b.Material(); x.__dict__.update(vars(t0)); x.technique = 'Cockpit'; x.alphamode = 0; x.maps = [src.maps[0], t0.maps[-1]]; x.vstart, x.vnum, x.istart, x.inum = m.vnum, len(V), len(m.indices), len(ix); m.verts += np.array(V, 'u1').tobytes(); m.indices += ix; lod.mats.append(x)
+    print('  gun add-on from z %.3f to %.3f, %d tris' % (z + O[0][2], to + O[0][2], len(ix) // 3))
 DECK = dict(ff_l2a6m=1.62)                                # hull top the cockpit model lost: put back outside this distance from the turret's turning centre, so it never cuts into the crew space
 def deck(v, m, io, no):
     rig.OVERRIDE[v] = folder(v); c = rig.parts(v)[1][0]; r_ = DECK[v]; n = m.vnum; raw = np.frombuffer(bytes(m.verts), 'u1').reshape(n, -1).copy(); F = raw.view('<f4'); a_ = np.arange(32) * 2 * np.pi / 32; D = np.c_[np.sin(a_), np.cos(a_)]
@@ -98,9 +109,9 @@ def build(v):
     if not os.path.exists(keep):
         assert b'crew_screen' not in open(f, 'rb').read(); shutil.copy2(f, keep)
     m = b.BundledMesh.load(keep); lod = m.geoms[0][0]; k = PART[v]; io = m.attr(2)[0]; no, uo, to = m.attr(3)[0], m.attr(5)[0], m.attr(6)[0]
-    if v in BACK: back(v, m, io)
     if v in DECK and not os.environ.get('NODECK'): deck(v, m, io, no)
     raw = np.frombuffer(bytes(m.verts), 'u1').reshape(m.vnum, -1); fr = [t for t in lod.mats if t.technique == 'CockpitNoHemiLight' and set(raw[t.vstart:t.vstart + t.vnum, io]) == {k}]; assert fr, 'no sight frame on part %d' % k; t0 = fr[0]
+    if v in BACK: back(v, m, io, no, t0)
     # which way round are front faces stored? take it from the frame itself: normals against winding
     F = np.frombuffer(bytes(m.verts), '<f4').reshape(m.vnum, -1); I = np.array(m.indices[t0.istart:t0.istart + t0.inum]).reshape(-1, 3) + t0.vstart; g = np.cross(F[I[:, 1], :3] - F[I[:, 0], :3], F[I[:, 2], :3] - F[I[:, 0], :3]); s = np.sign((g * F[I[:, 0], no // 4:no // 4 + 3]).sum(1)); sgn = 1 if (s > 0).mean() > .5 else -1; agree = max((s > 0).mean(), (s < 0).mean())
     tex = 'objects/vehicles/common/textures/crew_screen_%s_c.dds' % LANG[v]

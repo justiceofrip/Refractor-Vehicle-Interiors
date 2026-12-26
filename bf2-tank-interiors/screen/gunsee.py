@@ -14,7 +14,7 @@ def run(v):
             I=np.array(m.indices[t.istart:t.istart+t.inum],int).reshape(-1,3)+t.vstart; q=raw[I[:,0],io]; X=F[I,:3].astype(float); N=F[I,3:6].mean(1).astype(float)
             for k in np.unique(q): w=q==k; X[w]=X[w]@O[k][1].T+O[k][0]; N[w]=N[w]@O[k][1].T
             c=np.cross(X[:,1]-X[:,0],X[:,2]-X[:,0]); T.append(X); K+=[int(k) for k in q]; C.append((np.where(((c*N).sum(1)<0)[:,None],-c,c)))
-        T=np.concatenate(T); C=np.concatenate(C); K=np.array(K); cab=np.concatenate([np.full(t.inum//3,'ockpit' in t.technique) for t in m.geoms[0][0].mats if t.alphamode!=1]); L=np.linalg.norm(C,axis=1)+1e-12; ok=L>1e-9; T,C,K,cab=T[ok],C[ok]/L[ok][:,None],K[ok],cab[ok]
+        T=np.concatenate(T); C=np.concatenate(C); K=np.array(K); cab=np.concatenate([np.full(t.inum//3,any(w in t.maps[0].lower() for w in ('interior','sight_c','crew_screen'))) for t in m.geoms[0][0].mats if t.alphamode!=1]); L=np.linalg.norm(C,axis=1)+1e-12; ok=L>1e-9; T,C,K,cab=T[ok],C[ok]/L[ok][:,None],K[ok],cab[ok]
         tr=BVHTree.FromPolygons([tuple(p) for p in T.reshape(-1,3)],[(i,i+1,i+2) for i in range(0,len(T)*3,3)]); P=O[S]; win=W@P[1].T+P[0]; gun=~cab&(K>1)&(K!=S); ax=P[1]@np.array([0,0,1.]); lo={int(k):(T[(K==k)&~cab].reshape(-1,3)@ax).min() for k in np.unique(K[gun])}
         for h in H:
             e=(EYE+h)+P[0]

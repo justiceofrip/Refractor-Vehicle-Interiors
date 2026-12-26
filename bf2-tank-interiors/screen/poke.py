@@ -6,7 +6,7 @@ def load(path):
     m=b.BundledMesh.load(path); raw=np.frombuffer(bytes(m.verts),'u1').reshape(m.vnum,-1); F=np.frombuffer(bytes(m.verts),'<f4').reshape(m.vnum,-1); io=m.attr(2)[0]; X=[];N=[];K=[];c=[]
     for t in m.geoms[0][0].mats:
         if t.alphamode==1: continue
-        I=np.array(m.indices[t.istart:t.istart+t.inum],int).reshape(-1,3)+t.vstart; X.append(F[I,:3].astype(float)); N.append(F[I,3:6].mean(1).astype(float)); K+=raw[I[:,0],io].tolist(); c+=['ockpit' in t.technique]*len(I)
+        I=np.array(m.indices[t.istart:t.istart+t.inum],int).reshape(-1,3)+t.vstart; X.append(F[I,:3].astype(float)); N.append(F[I,3:6].mean(1).astype(float)); K+=raw[I[:,0],io].tolist(); c+=[any(w in t.maps[0].lower() for w in ('interior','sight_c','crew_screen'))]*len(I)
     return np.concatenate(X),np.concatenate(N),np.array(K),np.array(c)
 res={}
 for name,p in (('old',R+'screen/before/%s.bundledmesh'%v),('new',meshfile(v))):
