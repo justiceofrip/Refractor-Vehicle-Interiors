@@ -57,25 +57,54 @@ NB = len(Q)
 EYE = np.array([0, .015, -.125])
 def tris(q):
     P = q[0]; return [(0, 1, 2), (0, 2, 3)] if np.linalg.norm(P[2] - P[3]) > 1e-9 else [(0, 1, 2)]
-SHAFT = dict(bf3_abrams=3, bf3_t90=3)                      # gun part. The cockpit gun is cut off ahead of the crew, and leaning in VR showed its flat end: a dark side wall from the picture's edge out to the gun hides it
-def shaft(v, m, raw, io):
-    rig.OVERRIDE[v] = folder(v); O = rig.parts(v); P, g = O[PART[v]], SHAFT[v]; F = np.frombuffer(bytes(m.verts), '<f4').reshape(m.vnum, -1); X = []
+BACK = dict(bf3_abrams=(3, 1.285), bf3_t90=(3, .825))      # gun part, where its end goes. The cockpit gun stopped short of the turret wall, and leaning in VR showed its flat end: run it back until the wall's own edge hides it
+def back(v, m, io):
+    rig.OVERRIDE[v] = folder(v); g, to = BACK[v]; O = rig.parts(v)[g]; assert np.allclose(O[1], np.eye(3), atol=1e-3); n = m.vnum; raw = np.frombuffer(bytes(m.verts), 'u1').reshape(n, -1).copy(); F = raw.view('<f4')
+    use = lambda ms: np.unique(np.concatenate([np.array(m.indices[t.istart:t.istart + t.inum], int) + t.vstart for t in ms])); i = use([t for t in m.geoms[0][0].mats if 'ockpit' not in t.technique]); i = i[raw[i, io] == g]; z = F[i, 2].min(); e = i[F[i, 2] < z + .002]
+    others = use([t for G in m.geoms for l, L in enumerate(G) for t in L.mats if L is not m.geoms[0][0]]); assert not np.isin(e, others).any(), 'the outside model shares these'
+    print('  gun end from z %.3f to %.3f, %d corners' % (z + O[0][2], to, len(e))); F[e, 2] = to - O[0][2]; m.verts[:] = raw.tobytes()
+DECK = dict(ff_l2a6m=1.62)                                # hull top the cockpit model lost: put back outside this distance from the turret's turning centre, so it never cuts into the crew space
+def deck(v, m, io, no):
+    rig.OVERRIDE[v] = folder(v); c = rig.parts(v)[1][0]; r_ = DECK[v]; n = m.vnum; raw = np.frombuffer(bytes(m.verts), 'u1').reshape(n, -1).copy(); F = raw.view('<f4'); a_ = np.arange(32) * 2 * np.pi / 32; D = np.c_[np.sin(a_), np.cos(a_)]
+    key = lambda f: tuple(sorted(tuple(np.round(p, 3) + 0.) for p in f)); have = set(); out = 0; tech = {}
+    def rows(t): return np.array(m.indices[t.istart:t.istart + t.inum], int).reshape(-1, 3) + t.vstart
     for t in m.geoms[0][0].mats:
-        i = np.unique(np.array(m.indices[t.istart:t.istart + t.inum], int) + t.vstart); i = i[raw[i, io] == g]
-        if 'ockpit' not in t.technique and len(i): X.append((F[i, :3] @ O[g][1].T + O[g][0] - P[0]) @ P[1])
-    X = np.concatenate(X); z = X[:, 2].min(); E = X[X[:, 2] < z + .05]; s = 1 if E[:, 0].mean() > 0 else -1; x1 = s * (abs(E[:, 0]).min() - .004); y0, y1 = E[:, 1].min() - .30, E[:, 1].max() + .24; x0 = s * (IX + .004); z0, z1 = ZB + .002, z + .06
-    print('  shaft: gun back at z %.2f, x %.2f..%.2f, wall to x %.2f, y %.2f..%.2f, covers the outer %.1f deg of the picture' % (z, E[:, 0].min(), E[:, 0].max(), x1, y0, y1, np.degrees(np.arctan2(IX, ZG + .125) - np.arctan2(abs(x1), z1 + .125))))
-    n0, n1, f0, f1 = (x0, -IY - .02, z0), (x0, IY + .02, z0), (x1, y0, z1), (x1, y1, z1); c = [n0, f0, f1, n1] if s < 0 else [f0, n0, n1, f1]; uv = [px(90, 38), px(400, 38), px(400, 6), px(90, 6)]; return (np.array(c, float), uv)
+        if t.alphamode == 1: continue
+        if 'ockpit' not in t.technique: tech.setdefault(t.maps[0].lower(), t)
+        I = rows(t); I = I[raw[I[:, 0], io] == 0]; have |= {key(f) for f in F[I, :3]}
+    def lerp(p, q, k): x = p.copy() ; f, g = p.view('<f4'), q.view('<f4'); y = f + (g - f) * k; blend = x[io:io + 4].copy(); x[:] = y.astype('<f4').view('u1'); x[io:io + 4] = blend; return x
+    def split(poly, d):                                     # -> (part beyond the side, part inside it)
+        s = [float((q[:12].copy().view('<f4')[[0, 2]] - c[[0, 2]]) @ d) - r_ for q in poly]; o, i = [], []
+        for j, q in enumerate(poly):
+            k = (j + 1) % len(poly); (o if s[j] >= 0 else i).append(q)
+            if (s[j] >= 0) != (s[k] >= 0): x = lerp(q, poly[k], s[j] / (s[j] - s[k])); o.append(x); i.append(x)
+        return o, i
+    for t in list(m.geoms[1][0].mats):
+        if t.alphamode == 1: continue
+        I = rows(t); I = I[raw[I[:, 0], io] == 0]; V, ix = [], []
+        for tri in I:
+            f = F[tri, :3]
+            if f[:, 1].min() < .3 or F[tri, no // 4 + 1].mean() < .3 or key(f) in have: continue
+            have.add(key(f)); poly = [raw[i].copy() for i in tri]
+            for d in D:
+                o, poly = split(poly, d)
+                if len(o) > 2: j = len(V); V += o; ix += [j + e for h in range(1, len(o) - 1) for e in (0, h, h + 1)]
+                if len(poly) < 3: break
+        if not V: continue
+        q = tech.get(t.maps[0].lower()); x = b.Material(); x.__dict__.update(vars(q or t)); x.maps = list((q or t).maps); x.vstart, x.vnum, x.istart, x.inum = m.vnum, len(V), len(m.indices), len(ix)
+        m.verts += np.array(V, 'u1').tobytes(); m.indices += ix; m.geoms[0][0].mats.append(x); out += len(ix) // 3; print('  deck: %d pieces, %s, %s, own cockpit material %s' % (len(ix) // 3, t.maps[0].split('/')[-1], x.technique, bool(q)))
 def build(v):
     f = meshfile(v); keep = R + 'screen/before/%s.bundledmesh' % v; os.makedirs(R + 'screen/before', exist_ok=True)
     if not os.path.exists(keep):
         assert b'crew_screen' not in open(f, 'rb').read(); shutil.copy2(f, keep)
     m = b.BundledMesh.load(keep); lod = m.geoms[0][0]; k = PART[v]; io = m.attr(2)[0]; no, uo, to = m.attr(3)[0], m.attr(5)[0], m.attr(6)[0]
+    if v in BACK: back(v, m, io)
+    if v in DECK and not os.environ.get('NODECK'): deck(v, m, io, no)
     raw = np.frombuffer(bytes(m.verts), 'u1').reshape(m.vnum, -1); fr = [t for t in lod.mats if t.technique == 'CockpitNoHemiLight' and set(raw[t.vstart:t.vstart + t.vnum, io]) == {k}]; assert fr, 'no sight frame on part %d' % k; t0 = fr[0]
     # which way round are front faces stored? take it from the frame itself: normals against winding
     F = np.frombuffer(bytes(m.verts), '<f4').reshape(m.vnum, -1); I = np.array(m.indices[t0.istart:t0.istart + t0.inum]).reshape(-1, 3) + t0.vstart; g = np.cross(F[I[:, 1], :3] - F[I[:, 0], :3], F[I[:, 2], :3] - F[I[:, 0], :3]); s = np.sign((g * F[I[:, 0], no // 4:no // 4 + 3]).sum(1)); sgn = 1 if (s > 0).mean() > .5 else -1; agree = max((s > 0).mean(), (s < 0).mean())
     tex = 'objects/vehicles/common/textures/crew_screen_%s_c.dds' % LANG[v]
-    for qs, tech, a in ((Q + ([shaft(v, m, raw, io)] if v in SHAFT and not os.environ.get('NOSHAFT') else []), 'CockpitNoHemiLight', 0),):
+    for qs, tech, a in ((Q, 'CockpitNoHemiLight', 0),):
         V, ix = [], []
         for q in qs:
             P, uv = q; nn = np.cross(P[1] - P[0], P[2] - P[0]); nn /= np.linalg.norm(nn); nn = -nn      # corners run counter-clockwise for the eye, z points away: flip
