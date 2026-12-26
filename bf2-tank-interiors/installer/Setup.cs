@@ -13,7 +13,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 [assembly: AssemblyTitle("Tank Interiors for BF2 VR")]
 [assembly: AssemblyProduct("Tank Interiors for BF2 VR")]
-[assembly: AssemblyVersion("0.3.7.0")]
+[assembly: AssemblyVersion("0.3.8.0")]
 
 class Stop : Exception { public Stop(string m) : base(m) { } }
 
@@ -65,7 +65,7 @@ static class Mod {
         g = Clean(g); Check(g); say("Installing...");
         var marker = In(g, Home(g), Marker); bool changed = File.Exists(marker) && File.ReadAllText(marker).Contains("lock=changed"); changed |= lean && SetLock(g, "1", "0");
         // The marker goes in first, so a half-finished install can always be repaired or removed.
-        File.WriteAllText(marker, "Tank Interiors for BF2 VR 0.3.7. Use its installer to remove it.\r\n" + (changed ? "lock=changed\r\n" : ""));
+        File.WriteAllText(marker, "Tank Interiors for BF2 VR 0.3.8. Use its installer to remove it.\r\n" + (changed ? "lock=changed\r\n" : ""));
         // Files before the lines that load them; no stock archive is touched.
         var done = new List<string>();
         if (HasBf2(g)) {
