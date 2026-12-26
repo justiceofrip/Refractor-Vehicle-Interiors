@@ -57,6 +57,15 @@ NB = len(Q)
 EYE = np.array([0, .015, -.125])
 def tris(q):
     P = q[0]; return [(0, 1, 2), (0, 2, 3)] if np.linalg.norm(P[2] - P[3]) > 1e-9 else [(0, 1, 2)]
+SHAFT = dict(bf3_abrams=3, bf3_t90=3)                      # gun part. The cockpit gun is cut off ahead of the crew, and leaning in VR showed its flat end: a dark side wall from the picture's edge out to the gun hides it
+def shaft(v, m, raw, io):
+    rig.OVERRIDE[v] = folder(v); O = rig.parts(v); P, g = O[PART[v]], SHAFT[v]; F = np.frombuffer(bytes(m.verts), '<f4').reshape(m.vnum, -1); X = []
+    for t in m.geoms[0][0].mats:
+        i = np.unique(np.array(m.indices[t.istart:t.istart + t.inum], int) + t.vstart); i = i[raw[i, io] == g]
+        if 'ockpit' not in t.technique and len(i): X.append((F[i, :3] @ O[g][1].T + O[g][0] - P[0]) @ P[1])
+    X = np.concatenate(X); z = X[:, 2].min(); E = X[X[:, 2] < z + .05]; s = 1 if E[:, 0].mean() > 0 else -1; x1 = s * (abs(E[:, 0]).min() - .004); y0, y1 = E[:, 1].min() - .30, E[:, 1].max() + .24; x0 = s * (IX + .004); z0, z1 = ZB + .002, z + .06
+    print('  shaft: gun back at z %.2f, x %.2f..%.2f, wall to x %.2f, y %.2f..%.2f, covers the outer %.1f deg of the picture' % (z, E[:, 0].min(), E[:, 0].max(), x1, y0, y1, np.degrees(np.arctan2(IX, ZG + .125) - np.arctan2(abs(x1), z1 + .125))))
+    n0, n1, f0, f1 = (x0, -IY - .02, z0), (x0, IY + .02, z0), (x1, y0, z1), (x1, y1, z1); c = [n0, f0, f1, n1] if s < 0 else [f0, n0, n1, f1]; uv = [px(90, 38), px(400, 38), px(400, 6), px(90, 6)]; return (np.array(c, float), uv)
 def build(v):
     f = meshfile(v); keep = R + 'screen/before/%s.bundledmesh' % v; os.makedirs(R + 'screen/before', exist_ok=True)
     if not os.path.exists(keep):
@@ -66,7 +75,7 @@ def build(v):
     # which way round are front faces stored? take it from the frame itself: normals against winding
     F = np.frombuffer(bytes(m.verts), '<f4').reshape(m.vnum, -1); I = np.array(m.indices[t0.istart:t0.istart + t0.inum]).reshape(-1, 3) + t0.vstart; g = np.cross(F[I[:, 1], :3] - F[I[:, 0], :3], F[I[:, 2], :3] - F[I[:, 0], :3]); s = np.sign((g * F[I[:, 0], no // 4:no // 4 + 3]).sum(1)); sgn = 1 if (s > 0).mean() > .5 else -1; agree = max((s > 0).mean(), (s < 0).mean())
     tex = 'objects/vehicles/common/textures/crew_screen_%s_c.dds' % LANG[v]
-    for qs, tech, a in ((Q, 'CockpitNoHemiLight', 0),):
+    for qs, tech, a in ((Q + ([shaft(v, m, raw, io)] if v in SHAFT and not os.environ.get('NOSHAFT') else []), 'CockpitNoHemiLight', 0),):
         V, ix = [], []
         for q in qs:
             P, uv = q; nn = np.cross(P[1] - P[0], P[2] - P[0]); nn /= np.linalg.norm(nn); nn = -nn      # corners run counter-clockwise for the eye, z points away: flip
@@ -79,6 +88,9 @@ def build(v):
     tf = R + 'screen/before/%s.trim.npy' % v                 # cabin backs seen only in the picture (trim.py): folded to nothing
     if os.path.exists(tf) and not os.environ.get('NOTRIM'):
         for i in np.load(tf).tolist(): m.indices[i + 1] = m.indices[i + 2] = m.indices[i]
+    cf = R + 'screen/before/%s.chips.npy' % v                # leftover outside plates floating in the picture (leochips.py)
+    if os.path.exists(cf):
+        for i in np.load(cf).tolist(): m.indices[i + 1] = m.indices[i + 2] = m.indices[i]
     lod.mats = [t for t in lod.mats if t not in fr]        # DICE's periscope frame goes: its cut-out showed through the glass
     open(f, 'wb').write(m.dump()); assert b.BundledMesh.load(f).dump() == open(f, 'rb').read(); print('%-12s part %2d  winding %+d (%.0f%%)  %d tris  %s' % (v, k, sgn, agree * 100, lod.mats[-1].inum // 3, LANG[v]))
 if __name__ == '__main__':
